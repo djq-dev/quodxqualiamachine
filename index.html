@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sonic Reactive Art - Anadol Combined</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'Courier New', monospace;
+            color: white;
+        }
+
+        #canvas2d {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #container3d {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            display: none;
+        }
+
+        #controls {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            min-width: 320px;
+        }
+
+        #status {
+            color: #00ff00;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 12px;
+            color: #ccc;
+        }
+
+        .slider, select {
+            width: 100%;
+            margin-bottom: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 5px;
+            border-radius: 5px;
+        }
+
+        .preset-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-top: 15px;
+        }
+
+        button {
+            padding: 10px 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 11px;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .mode-toggle {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            font-weight: bold;
+            grid-column: span 2;
+            font-size: 14px;
+            padding: 12px;
+        }
+
+        .hide-controls {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 11;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .mode-indicator {
+            position: fixed;
+            bottom: 80px;
+            left: 20px;
+            background: rgba(102, 126, 234, 0.3);
+            padding: 8px 15px;
+            border-radius: 5px;
+            font-size: 12px;
+            z-index: 9;
+            border: 1px solid rgba(102, 126, 234, 0.5);
+        }
+
+        .controls-hidden #controls {
+            display: none !important;
+        }
+
+        .controls-hidden #midi-info {
+            display: none !important;
+        }
+
+        .controls-hidden .mode-indicator {
+            display: none !important;
+        }
+
+        .controls-hidden .hide-controls {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            opacity: 0.3;
+        }
+
+        .controls-hidden .hide-controls:hover {
+            opacity: 1;
+        }
+
+        #midi-info {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 10px 15px;
+            border-radius: 5px;
+            font-size: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .fullscreen-btn {
+            background: linear-gradient(45deg, #764ba2, #f093fb);
+            font-weight: bold;
+            padding: 12px 20px;
+            grid-column: span 2;
+        }
+
+        .version-tag {
+            text-align: center;
+            color: #667eea;
+            font-size: 10px;
+            margin-top: 10px;
+            opacity: 0.7;
+        }
+
+        .mode-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(102, 126, 234, 0.3);
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-size: 14px;
+            z-index: 9;
+            border: 1px solid rgba(102, 126, 234, 0.5);
+        }
+
+        #loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 18px;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">Loading Anadol Engine...</div>
+    <canvas id="canvas2d"></canvas>
+    <div id="container3d"></div>
+    
+    <div class="mode-indicator">
+        Current: <span id="currentMode">2D</span> | Press [2] or [3] to switch
+    </div>
+
+    <div id="controls" style="display: none;">
+        <div id="status">🎹 Connect MIDI Controller</div>
+        
+        <button class="mode-toggle" onclick="toggleDimension()">
+            🔄 Switch to <span id="nextMode">3D</span> Mode
+        </button>
+
+        <div class="control-group">
+            <label>Visual Style</label>
+            <select id="visualMode">
+                <option value="dataOcean">Data Ocean</option>
+                <option value="neuralCloud">Neural Cloud</option>
+                <option value="quantumField">Quantum Field</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>Flow Intensity: <span id="flowValue">1.0</span></label>
+            <input type="range" id="flowIntensity" class="slider" min="0.1" max="3" step="0.1" value="1">
+        </div>
+
+        <div class="control-group">
+            <label>Particle Density: <span id="densityValue">50</span></label>
+            <input type="range" id="particleDensity" class="slider" min="10" max="100" step="10" value="50">
+        </div>
+
+        <div class="control-group">
+            <label>Color Saturation: <span id="saturationValue">1.0</span></label>
+            <input type="range" id="colorSaturation" class="slider" min="0.3" max="2" step="0.1" value="1">
+        </div>
+
+        <div class="control-group">
+            <label>Synth Type</label>
+            <select id="synthType">
+                <option value="sine">Sine Wave</option>
+                <option value="square">Square Wave</option>
+                <option value="sawtooth">Sawtooth</option>
+                <option value="triangle">Triangle</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>Volume: <span id="volumeValue">30%</span></label>
+            <input type="range" id="volume" class="slider" min="0" max="100" step="5" value="30">
+        </div>
+
+        <div class="preset-buttons">
+            <button onclick="loadPreset('cosmic')">Cosmic</button>
+            <button onclick="loadPreset('bioluminescent')">Bioluminescent</button>
+            <button onclick="loadPreset('deepOcean')">Deep Ocean</button>
+            <button onclick="loadPreset('aurora')">Aurora</button>
+            <button onclick="loadPreset('electric')">Electric</button>
+            <button onclick="loadPreset('minimal')">Minimal</button>
+            <button class="fullscreen-btn" onclick="enterFullscreen()">🚀 Launch Show</button>
+        </div>
+
+        <div class="version-tag">Anadol Combined Edition - 2D/3D</div>
+    </div>
+
+    <button class="hide-controls" onclick="toggleControls()">Hide Controls</button>
+
+    <div id="midi-info">
+        <div>Last Note: <span id="lastNote">-</span></div>
+        <div>Velocity: <span id="lastVelocity">-</span></div>
+        <div>Active Notes: <span id="activeNotes">0</span></div>
+        <div>Particles: <span id="particleCount">0</span></div>
+        <div>Mode: <span id="modeDisplay">2D</span></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ============ GLOBAL STATE ============
+        
+        let currentDimension = '2D'; // '2D' or '3D'
+        
+        // Canvas 2D
+        const canvas2d = document.getElementById('canvas2d');
+        const ctx = canvas2d.getContext('2d');
+        
+        // Three.js 3D
+        const container3d = document.getElementById('container3d');
+        let scene, camera, renderer;
+        let particleSystem3D;
+        let cloudGeometry;
+        
+        // Parameters
+        const params = {
+            flowIntensity: 1.0,
+            particleDensity: 50,
+            colorSaturation: 1.0,
+            mode: 'dataOcean'
+        };
+
+        // Audio
+        let audioContext = null;
+        let masterGain = null;
+        const activeOscillators = new Map();
+        let currentSynthType = 'sine';
+
+        // MIDI
+        let midiAccess = null;
+        const activeNotes = new Set();
+        let lastNote = null;
+        let lastVelocity = 0;
+
+        // Animation
+        let time = 0;
+
+        // 2D Particles
+        const particles2D = [];
+        
+        // Flow field (2D)
+        const flowResolution = 20;
+        let flowField = [];
+        let flowCols = 0;
+        let flowRows = 0;
+
+        // Color palettes
+        const colorPalettes = {
+            cosmic: {
+                base: [75, 0, 130, 138, 43, 226, 147, 51, 234],
+                accent: [255, 20, 147, 0, 191, 255]
+            },
+            bioluminescent: {
+                base: [0, 255, 170, 0, 200, 255, 64, 224, 208],
+                accent: [173, 255, 47, 0, 255, 127]
+            },
+            deepOcean: {
+                base: [0, 47, 108, 0, 105, 148, 25, 25, 112],
+                accent: [65, 105, 225, 0, 191, 255]
+            },
+            aurora: {
+                base: [0, 255, 127, 124, 252, 0, 0, 255, 255],
+                accent: [255, 0, 255, 238, 130, 238]
+            },
+            electric: {
+                base: [255, 0, 255, 0, 255, 255, 255, 255, 0],
+                accent: [255, 20, 147, 138, 43, 226]
+            },
+            minimal: {
+                base: [200, 200, 255, 150, 150, 200, 100, 100, 150],
+                accent: [255, 255, 255, 180, 180, 200]
+            }
+        };
+        let currentPalette = colorPalettes.cosmic;
+
+        // Perlin noise
+        const p = new Array(512);
+        const permutation = [151,160,137,91,90,15,131,13,201,95,96,53,194,233,7,225,140,36,103,30,69,142,8,99,37,240,21,10,23,190,6,148,247,120,234,75,0,26,197,62,94,252,219,203,117,35,11,32,57,177,33,88,237,149,56,87,174,20,125,136,171,168,68,175,74,165,71,134,139,48,27,166,77,146,158,231,83,111,229,122,60,211,133,230,220,105,92,41,55,46,245,40,244,102,143,54,65,25,63,161,1,216,80,73,209,76,132,187,208,89,18,169,200,196,135,130,116,188,159,86,164,100,109,198,173,186,3,64,52,217,226,250,124,123,5,202,38,147,118,126,255,82,85,212,207,206,59,227,47,16,58,17,182,189,28,42,223,183,170,213,119,248,152,2,44,154,163,70,221,153,101,155,167,43,172,9,129,22,39,253,19,98,108,110,79,113,224,232,178,185,112,104,218,246,97,228,251,34,242,193,238,210,144,12,191,179,162,241,81,51,145,235,249,14,239,107,49,192,214,31,181,199,106,157,184,84,204,176,115,121,50,45,127,4,150,254,138,236,205,93,222,114,67,29,24,72,243,141,128,195,78,66,215,61,156,180];
+        for (let i = 0; i < 256; i++) {
+            p[256 + i] = p[i] = permutation[i];
+        }
+
+        // ============ INITIALIZATION ============
+        
+        window.addEventListener('load', init);
+
+        function init() {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('controls').style.display = 'block';
+            
+            resizeCanvas2D();
+            window.addEventListener('resize', resizeCanvas2D);
+            
+            init3D();
+            initAudio();
+            initMIDI();
+            animate();
+            updateSliderDisplays();
+            loadPreset('cosmic');
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', (e) => {
+                if (e.key === '2') switchTo2D();
+                if (e.key === '3') switchTo3D();
+            });
+
+            // Enable audio
+            document.addEventListener('click', () => {
+                if (audioContext && audioContext.state === 'suspended') {
+                    audioContext.resume();
+                }
+            }, { once: true });
+        }
+
+        // ============ DIMENSION SWITCHING ============
+        
+        function toggleDimension() {
+            if (currentDimension === '2D') {
+                switchTo3D();
+            } else {
+                switchTo2D();
+            }
+        }
+
+        function switchTo2D() {
+            currentDimension = '2D';
+            canvas2d.style.display = 'block';
+            container3d.style.display = 'none';
+            document.getElementById('currentMode').textContent = '2D';
+            document.getElementById('nextMode').textContent = '3D';
+            document.getElementById('modeDisplay').textContent = '2D';
+            
+            // Update dropdown for 2D modes
+            const modeSelect = document.getElementById('visualMode');
+            modeSelect.innerHTML = `
+                <option value="dataOcean">Data Ocean</option>
+                <option value="neuralCloud">Neural Cloud</option>
+                <option value="quantumField">Quantum Field</option>
+            `;
+            
+            // Set to a valid 2D mode
+            if (params.mode === 'volumetricFlow' || params.mode === 'liquidData') {
+                params.mode = 'dataOcean';
+            }
+            modeSelect.value = params.mode;
+        }
+
+        function switchTo3D() {
+            currentDimension = '3D';
+            canvas2d.style.display = 'none';
+            container3d.style.display = 'block';
+            document.getElementById('currentMode').textContent = '3D';
+            document.getElementById('nextMode').textContent = '2D';
+            document.getElementById('modeDisplay').textContent = '3D';
+            
+            // Update dropdown for 3D modes
+            const modeSelect = document.getElementById('visualMode');
+            modeSelect.innerHTML = `
+                <option value="volumetricFlow">Volumetric Flow</option>
+                <option value="liquidData">Liquid Data</option>
+            `;
+            
+            // Set to a valid 3D mode
+            if (params.mode !== 'volumetricFlow' && params.mode !== 'liquidData') {
+                params.mode = 'volumetricFlow';
+            }
+            modeSelect.value = params.mode;
+        }
+
+        // ============ 2D CANVAS SETUP ============
+        
+        function resizeCanvas2D() {
+            canvas2d.width = window.innerWidth;
+            canvas2d.height = window.innerHeight;
+            initFlowField();
+        }
+
+        function initFlowField() {
+            flowCols = Math.ceil(canvas2d.width / flowResolution);
+            flowRows = Math.ceil(canvas2d.height / flowResolution);
+            flowField = [];
+            
+            for (let y = 0; y < flowRows; y++) {
+                flowField[y] = [];
+                for (let x = 0; x < flowCols; x++) {
+                    flowField[y][x] = { angle: 0, force: 0 };
+                }
+            }
+        }
+
+        function updateFlowField() {
+            const timeScale = time * 0.001 * params.flowIntensity;
+            const noteInfluence = activeNotes.size * 0.5;
+            
+            for (let y = 0; y < flowRows; y++) {
+                for (let x = 0; x < flowCols; x++) {
+                    const noise = perlin(x * 0.1, y * 0.1, timeScale);
+                    flowField[y][x].angle = noise * Math.PI * 2 + noteInfluence;
+                    flowField[y][x].force = Math.abs(noise) * params.flowIntensity;
+                }
+            }
+        }
+
+        function perlin(x, y, z) {
+            const X = Math.floor(x) & 255;
+            const Y = Math.floor(y) & 255;
+            const Z = Math.floor(z) & 255;
+            x -= Math.floor(x);
+            y -= Math.floor(y);
+            z -= Math.floor(z);
+            const u = fade(x);
+            const v = fade(y);
+            const w = fade(z);
+            const A = p[X] + Y;
+            const AA = p[A] + Z;
+            const AB = p[A + 1] + Z;
+            const B = p[X + 1] + Y;
+            const BA = p[B] + Z;
+            const BB = p[B + 1] + Z;
+            
+            return lerp(w, lerp(v, lerp(u, grad(p[AA], x, y, z), grad(p[BA], x - 1, y, z)),
+                                   lerp(u, grad(p[AB], x, y - 1, z), grad(p[BB], x - 1, y - 1, z))),
+                           lerp(v, lerp(u, grad(p[AA + 1], x, y, z - 1), grad(p[BA + 1], x - 1, y, z - 1)),
+                                   lerp(u, grad(p[AB + 1], x, y - 1, z - 1), grad(p[BB + 1], x - 1, y - 1, z - 1))));
+        }
+
+        function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+        function lerp(t, a, b) { return a + t * (b - a); }
+        function grad(hash, x, y, z) {
+            const h = hash & 15;
+            const u = h < 8 ? x : y;
+            const v = h < 4 ? y : h === 12 || h === 14 ? x : z;
+            return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+        }
+
+        // ============ 2D PARTICLES ============
+        
+        class Particle2D {
+            constructor(x, y, noteColor, velocity) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 2;
+                this.vy = (Math.random() - 0.5) * 2;
+                this.life = 1.0;
+                this.size = Math.random() * 3 + 1;
+                this.color = noteColor;
+                this.velocity = velocity;
+                this.trail = [];
+            }
+            
+            update() {
+                const col = Math.floor(this.x / flowResolution);
+                const row = Math.floor(this.y / flowResolution);
+                
+                if (row >= 0 && row < flowRows && col >= 0 && col < flowCols) {
+                    const field = flowField[row][col];
+                    this.vx += Math.cos(field.angle) * field.force * 0.5;
+                    this.vy += Math.sin(field.angle) * field.force * 0.5;
+                }
+                
+                this.vx += (Math.random() - 0.5) * 0.2;
+                this.vy += (Math.random() - 0.5) * 0.2;
+                this.vx *= 0.98;
+                this.vy *= 0.98;
+                
+                this.x += this.vx;
+                this.y += this.vy;
+                
+                if (this.trail.length > 10) this.trail.shift();
+                this.trail.push({ x: this.x, y: this.y, life: this.life });
+                
+                this.life -= 0.008;
+                
+                if (this.x < 0) this.x = canvas2d.width;
+                if (this.x > canvas2d.width) this.x = 0;
+                if (this.y < 0) this.y = canvas2d.height;
+                if (this.y > canvas2d.height) this.y = 0;
+            }
+            
+            draw() {
+                ctx.beginPath();
+                for (let i = 0; i < this.trail.length - 1; i++) {
+                    const t = this.trail[i];
+                    const alpha = (i / this.trail.length) * this.life * 0.3;
+                    const colorParts = this.color.match(/[\d.]+/g);
+                    ctx.strokeStyle = `rgba(${colorParts[0]}, ${colorParts[1]}, ${colorParts[2]}, ${alpha})`;
+                    ctx.lineWidth = this.size * 0.5;
+                    
+                    if (i === 0) ctx.moveTo(t.x, t.y);
+                    else ctx.lineTo(t.x, t.y);
+                }
+                ctx.stroke();
+                
+                const gradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size * 3);
+                const colorParts = this.color.match(/[\d.]+/g);
+                gradient.addColorStop(0, this.color);
+                gradient.addColorStop(0.5, `rgba(${colorParts[0]}, ${colorParts[1]}, ${colorParts[2]}, ${this.life * 0.5})`);
+                gradient.addColorStop(1, 'rgba(0,0,0,0)');
+                
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size * 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // ============ 3D SETUP ============
+        
+        function init3D() {
+            if (typeof THREE === 'undefined') {
+                console.error('Three.js not loaded');
+                return;
+            }
+            
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x000000, 0.0005);
+            
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000);
+            camera.position.z = 100;
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setClearColor(0x000000, 1);
+            container3d.appendChild(renderer.domElement);
+
+            createFluidParticles3D();
+            
+            console.log('3D initialized, particles:', cloudGeometry ? cloudGeometry.attributes.position.count : 'none');
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function createFluidParticles3D() {
+            // Anadol-style flowing data cloud
+            const geometry = new THREE.BufferGeometry();
+            const count = 10000;
+            const positions = new Float32Array(count * 3);
+            const colors = new Float32Array(count * 3);
+            const sizes = new Float32Array(count);
+            
+            for (let i = 0; i < count; i++) {
+                // Create flowing cloud shape
+                const radius = 50 + Math.random() * 100;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI;
+                
+                positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+                positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+                positions[i * 3 + 2] = radius * Math.cos(phi);
+                
+                colors[i * 3] = 0.5 + Math.random() * 0.5;
+                colors[i * 3 + 1] = 0.3 + Math.random() * 0.7;
+                colors[i * 3 + 2] = 0.8 + Math.random() * 0.2;
+                
+                sizes[i] = Math.random() * 3 + 0.5;
+            }
+            
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+            
+            const material = new THREE.PointsMaterial({
+                size: 2,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.6,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            
+            if (particleSystem3D) {
+                scene.remove(particleSystem3D);
+            }
+            
+            particleSystem3D = new THREE.Points(geometry, material);
+            cloudGeometry = geometry;
+            scene.add(particleSystem3D);
+        }
+
+        // ============ AUDIO ============
+        
+        function initAudio() {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                masterGain = audioContext.createGain();
+                masterGain.gain.value = 0.3;
+                masterGain.connect(audioContext.destination);
+                updateStatus('✅ MIDI Ready - Anadol Combined');
+            } catch (error) {
+                console.log('Audio not available');
+            }
+        }
+
+        function noteToFreq(note) {
+            return 440 * Math.pow(2, (note - 69) / 12);
+        }
+
+        function playNote(note, velocity) {
+            if (!audioContext) return;
+            
+            const freq = noteToFreq(note);
+            const gain = (velocity / 127) * 0.5;
+            
+            const osc = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            const filterNode = audioContext.createBiquadFilter();
+            
+            osc.connect(filterNode);
+            filterNode.connect(gainNode);
+            gainNode.connect(masterGain);
+            
+            osc.type = currentSynthType;
+            osc.frequency.setValueAtTime(freq, audioContext.currentTime);
+            
+            filterNode.type = 'lowpass';
+            filterNode.frequency.setValueAtTime(2000 + (velocity * 20), audioContext.currentTime);
+            
+            gainNode.gain.setValueAtTime(0, audioContext.currentTime);
+            gainNode.gain.linearRampToValueAtTime(gain, audioContext.currentTime + 0.01);
+            gainNode.gain.exponentialRampToValueAtTime(gain * 0.7, audioContext.currentTime + 0.1);
+            
+            osc.start(audioContext.currentTime);
+            activeOscillators.set(note, { osc, gainNode, filterNode });
+        }
+
+        function stopNote(note) {
+            if (!audioContext) return;
+            
+            const noteData = activeOscillators.get(note);
+            if (noteData) {
+                const { osc, gainNode } = noteData;
+                gainNode.gain.cancelScheduledValues(audioContext.currentTime);
+                gainNode.gain.setValueAtTime(gainNode.gain.value, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.3);
+                osc.stop(audioContext.currentTime + 0.3);
+                activeOscillators.delete(note);
+            }
+        }
+
+        // ============ COLOR & VISUAL TRIGGERS ============
+        
+        function getNoteColor(note, velocity) {
+            const noteInOctave = note % 12;
+            const colorIndex = Math.floor((noteInOctave / 12) * 3);
+            const paletteColors = [...currentPalette.base, ...currentPalette.accent];
+            
+            const baseIdx = (colorIndex * 3) % paletteColors.length;
+            const r = paletteColors[baseIdx] * params.colorSaturation;
+            const g = paletteColors[baseIdx + 1] * params.colorSaturation;
+            const b = paletteColors[baseIdx + 2] * params.colorSaturation;
+            
+            const alpha = velocity * 0.8;
+            return `rgba(${Math.min(255, r)}, ${Math.min(255, g)}, ${Math.min(255, b)}, ${alpha})`;
+        }
+
+        function triggerVisual(note, velocity) {
+            const normalizedNote = (note - 21) / 87;
+            const normalizedVelocity = velocity / 127;
+            const noteColor = getNoteColor(note, normalizedVelocity);
+            
+            console.log('Trigger visual:', currentDimension, 'note:', note, 'velocity:', velocity);
+            
+            if (currentDimension === '2D') {
+                // 2D particle burst
+                const x = canvas2d.width * normalizedNote;
+                const y = canvas2d.height * 0.5 + (Math.random() - 0.5) * 200;
+                
+                const count = Math.floor(params.particleDensity * normalizedVelocity * 0.5);
+                for (let i = 0; i < count; i++) {
+                    particles2D.push(new Particle2D(x, y, noteColor, normalizedVelocity));
+                }
+                
+                const col = Math.floor(x / flowResolution);
+                const row = Math.floor(y / flowResolution);
+                if (row >= 0 && row < flowRows && col >= 0 && col < flowCols) {
+                    flowField[row][col].force += normalizedVelocity * 2;
+                }
+            } else {
+                // 3D fluid disturbance
+                console.log('3D trigger - note:', note, 'particleSystem:', !!particleSystem3D);
+                
+                if (particleSystem3D && cloudGeometry) {
+                    const positions = cloudGeometry.attributes.position.array;
+                    const colors = cloudGeometry.attributes.color.array;
+                    
+                    // Parse note color
+                    const colorMatch = noteColor.match(/[\d.]+/g);
+                    if (!colorMatch || colorMatch.length < 3) return;
+                    
+                    const nr = parseFloat(colorMatch[0]) / 255;
+                    const ng = parseFloat(colorMatch[1]) / 255;
+                    const nb = parseFloat(colorMatch[2]) / 255;
+                    
+                    // Create MUCH bigger ripple
+                    const rippleCenter = new THREE.Vector3(
+                        (normalizedNote - 0.5) * 200,
+                        (Math.random() - 0.5) * 150,
+                        (Math.random() - 0.5) * 150
+                    );
+                    
+                    let affected = 0;
+                    for (let i = 0; i < positions.length; i += 3) {
+                        const particlePos = new THREE.Vector3(
+                            positions[i],
+                            positions[i + 1],
+                            positions[i + 2]
+                        );
+                        
+                        const distance = particlePos.distanceTo(rippleCenter);
+                        
+                        if (distance < 150) {
+                            affected++;
+                            const influence = (1 - distance / 150) * normalizedVelocity * 2;
+                            
+                            // MUCH stronger push
+                            const direction = particlePos.clone().sub(rippleCenter).normalize();
+                            positions[i] += direction.x * influence * 50;
+                            positions[i + 1] += direction.y * influence * 50;
+                            positions[i + 2] += direction.z * influence * 50;
+                            
+                            // Stronger color
+                            const blend = influence;
+                            colors[i] = nr * blend + colors[i] * (1 - blend);
+                            colors[i + 1] = ng * blend + colors[i + 1] * (1 - blend);
+                            colors[i + 2] = nb * blend + colors[i + 2] * (1 - blend);
+                        }
+                    }
+                    
+                    console.log('3D: affected', affected, 'particles');
+                    
+                    cloudGeometry.attributes.position.needsUpdate = true;
+                    cloudGeometry.attributes.color.needsUpdate = true;
+                } else {
+                    console.log('3D: No particle system available');
+                }
+            }
+        }
+
+        // ============ 2D VISUAL MODES ============
+        
+        function drawDataOcean() {
+            ctx.strokeStyle = 'rgba(100, 100, 255, 0.1)';
+            ctx.lineWidth = 1;
+            
+            for (let i = 0; i < 20; i++) {
+                ctx.beginPath();
+                for (let x = 0; x < canvas2d.width; x += 10) {
+                    const y = canvas2d.height * 0.5 + Math.sin(x * 0.01 + time * 0.02 + i * 0.5) * 100 * (activeNotes.size * 0.2 + 0.5);
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+        }
+
+        function drawNeuralCloud() {
+            ctx.strokeStyle = 'rgba(138, 43, 226, 0.1)';
+            ctx.lineWidth = 0.5;
+            
+            for (let i = 0; i < particles2D.length; i++) {
+                for (let j = i + 1; j < Math.min(i + 5, particles2D.length); j++) {
+                    const dx = particles2D[i].x - particles2D[j].x;
+                    const dy = particles2D[i].y - particles2D[j].y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    
+                    if (dist < 100) {
+                        const alpha = (1 - dist / 100) * 0.3;
+                        ctx.strokeStyle = `rgba(138, 43, 226, ${alpha})`;
+                        ctx.beginPath();
+                        ctx.moveTo(particles2D[i].x, particles2D[i].y);
+                        ctx.lineTo(particles2D[j].x, particles2D[j].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        function drawQuantumField() {
+            const gridSize = 40;
+            for (let y = 0; y < canvas2d.height; y += gridSize) {
+                for (let x = 0; x < canvas2d.width; x += gridSize) {
+                    const col = Math.floor(x / flowResolution);
+                    const row = Math.floor(y / flowResolution);
+                    
+                    if (row < flowRows && col < flowCols) {
+                        const field = flowField[row][col];
+                        const intensity = field.force * 0.3;
+                        
+                        ctx.fillStyle = `rgba(147, 51, 234, ${intensity})`;
+                        ctx.fillRect(x, y, gridSize * field.force, gridSize * field.force);
+                    }
+                }
+            }
+        }
+
+        // ============ 3D VISUAL MODES ============
+        
+        function updateVolumetricFlow() {
+            if (!particleSystem3D || !cloudGeometry) return;
+            
+            const positions = cloudGeometry.attributes.position.array;
+            const colors = cloudGeometry.attributes.color.array;
+            
+            // Anadol-style flowing data sculpture
+            for (let i = 0; i < positions.length; i += 3) {
+                const x = positions[i];
+                const y = positions[i + 1];
+                const z = positions[i + 2];
+                
+                // 3D Perlin-like flow
+                const noise = Math.sin(x * 0.01 + time * 0.01) * 
+                              Math.cos(y * 0.01 + time * 0.01) * 
+                              Math.sin(z * 0.01 + time * 0.01);
+                
+                positions[i] += noise * params.flowIntensity * 0.3;
+                positions[i + 1] += Math.cos(noise * 2) * params.flowIntensity * 0.3;
+                positions[i + 2] += Math.sin(noise * 3) * params.flowIntensity * 0.3;
+                
+                // Gentle drift back to origin
+                positions[i] *= 0.995;
+                positions[i + 1] *= 0.995;
+                positions[i + 2] *= 0.995;
+                
+                // Color evolution
+                colors[i] = 0.5 + Math.sin(time * 0.01 + i * 0.1) * 0.5;
+                colors[i + 1] = 0.3 + Math.cos(time * 0.01 + i * 0.1) * 0.5;
+                colors[i + 2] = 0.8 + Math.sin(time * 0.02 + i * 0.1) * 0.2;
+            }
+            
+            cloudGeometry.attributes.position.needsUpdate = true;
+            cloudGeometry.attributes.color.needsUpdate = true;
+            
+            // Rotate the entire cloud
+            particleSystem3D.rotation.y += 0.001 * params.flowIntensity;
+            particleSystem3D.rotation.x += 0.0005 * params.flowIntensity;
+        }
+
+        function updateLiquidData() {
+            if (!particleSystem3D || !cloudGeometry) return;
+            
+            const positions = cloudGeometry.attributes.position.array;
+            
+            // Liquid-like flowing behavior
+            for (let i = 0; i < positions.length; i += 3) {
+                const x = positions[i];
+                const y = positions[i + 1];
+                const z = positions[i + 2];
+                
+                const radius = Math.sqrt(x * x + y * y + z * z);
+                const theta = Math.atan2(y, x);
+                const phi = Math.acos(z / (radius + 0.001));
+                
+                // Spiral liquid motion
+                const newTheta = theta + 0.01 * params.flowIntensity;
+                const newPhi = phi + Math.sin(time * 0.01) * 0.02;
+                const newRadius = radius + Math.sin(time * 0.02 + i * 0.01) * 2;
+                
+                positions[i] = newRadius * Math.sin(newPhi) * Math.cos(newTheta);
+                positions[i + 1] = newRadius * Math.sin(newPhi) * Math.sin(newTheta);
+                positions[i + 2] = newRadius * Math.cos(newPhi);
+            }
+            
+            cloudGeometry.attributes.position.needsUpdate = true;
+        }
+
+        // ============ ANIMATION LOOP ============
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            time++;
+            
+            if (currentDimension === '2D') {
+                // 2D rendering
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+                ctx.fillRect(0, 0, canvas2d.width, canvas2d.height);
+                
+                updateFlowField();
+                
+                switch (params.mode) {
+                    case 'dataOcean': drawDataOcean(); break;
+                    case 'neuralCloud': drawNeuralCloud(); break;
+                    case 'quantumField': drawQuantumField(); break;
+                }
+                
+                for (let i = particles2D.length - 1; i >= 0; i--) {
+                    particles2D[i].update();
+                    
+                    if (particles2D[i].life <= 0) {
+                        particles2D.splice(i, 1);
+                    } else {
+                        particles2D[i].draw();
+                    }
+                }
+                
+                if (particles2D.length > 2000) {
+                    particles2D.splice(0, 100);
+                }
+                
+                document.getElementById('particleCount').textContent = particles2D.length;
+                
+            } else {
+                // 3D rendering
+                if (params.mode === 'volumetricFlow' || params.mode === 'liquidData') {
+                    if (params.mode === 'volumetricFlow') {
+                        updateVolumetricFlow();
+                    } else {
+                        updateLiquidData();
+                    }
+                } else {
+                    // Default 3D mode
+                    updateVolumetricFlow();
+                }
+                
+                // Camera subtle movement
+                camera.position.y = Math.sin(time * 0.005) * 10 * (activeNotes.size * 0.1);
+                camera.position.x = Math.cos(time * 0.003) * 5;
+                camera.lookAt(0, 0, 0);
+                
+                renderer.render(scene, camera);
+                
+                if (cloudGeometry) {
+                    document.getElementById('particleCount').textContent = Math.floor(cloudGeometry.attributes.position.count);
+                }
+            }
+        }
+
+        // ============ MIDI ============
+        
+        async function initMIDI() {
+            try {
+                midiAccess = await navigator.requestMIDIAccess();
+                initAudio();
+                
+                for (const input of midiAccess.inputs.values()) {
+                    input.onmidimessage = handleMIDIMessage;
+                }
+                
+                midiAccess.onstatechange = () => {
+                    for (const input of midiAccess.inputs.values()) {
+                        input.onmidimessage = handleMIDIMessage;
+                    }
+                };
+            } catch (error) {
+                updateStatus('❌ Click screen to trigger visuals');
+                setupFallbackControls();
+            }
+        }
+
+        function handleMIDIMessage(message) {
+            const [command, note, velocity] = message.data;
+            
+            if (command === 144 && velocity > 0) {
+                activeNotes.add(note);
+                lastNote = note;
+                lastVelocity = velocity;
+                triggerVisual(note, velocity);
+                playNote(note, velocity);
+            } else if (command === 128 || (command === 144 && velocity === 0)) {
+                activeNotes.delete(note);
+                stopNote(note);
+            } else if (command === 176) {
+                handleControlChange(note, velocity);
+            }
+            
+            updateMIDIDisplay();
+        }
+
+        function handleControlChange(controller, value) {
+            const normalizedValue = value / 127;
+            
+            switch (controller) {
+                case 1:
+                    params.flowIntensity = normalizedValue * 2.5 + 0.1;
+                    document.getElementById('flowIntensity').value = params.flowIntensity;
+                    break;
+                case 7:
+                    params.particleDensity = Math.floor(normalizedValue * 90) + 10;
+                    document.getElementById('particleDensity').value = params.particleDensity;
+                    break;
+                case 74:
+                    params.colorSaturation = normalizedValue * 1.7 + 0.3;
+                    document.getElementById('colorSaturation').value = params.colorSaturation;
+                    break;
+            }
+            updateSliderDisplays();
+        }
+
+        function setupFallbackControls() {
+            if (!audioContext) initAudio();
+            
+            canvas2d.addEventListener('click', (e) => {
+                const note = Math.floor((e.clientX / canvas2d.width) * 127);
+                const velocity = Math.floor((1 - e.clientY / canvas2d.height) * 127);
+                triggerVisual(note, velocity);
+                playNote(note, velocity);
+                setTimeout(() => stopNote(note), 500);
+                lastNote = note;
+                lastVelocity = velocity;
+                updateMIDIDisplay();
+            });
+        }
+
+        // ============ UI FUNCTIONS ============
+        
+        function updateSliderDisplays() {
+            document.getElementById('flowValue').textContent = params.flowIntensity.toFixed(1);
+            document.getElementById('densityValue').textContent = params.particleDensity;
+            document.getElementById('saturationValue').textContent = params.colorSaturation.toFixed(1);
+        }
+
+        function updateStatus(message) {
+            document.getElementById('status').textContent = message;
+        }
+
+        function updateMIDIDisplay() {
+            document.getElementById('lastNote').textContent = lastNote || '-';
+            document.getElementById('lastVelocity').textContent = lastVelocity;
+            document.getElementById('activeNotes').textContent = activeNotes.size;
+        }
+
+        function loadPreset(presetName) {
+            const presets = {
+                cosmic: { 
+                    palette: colorPalettes.cosmic, 
+                    flowIntensity: 1.2, 
+                    particleDensity: 60, 
+                    colorSaturation: 1.5,
+                    mode: currentDimension === '2D' ? 'dataOcean' : 'volumetricFlow'
+                },
+                bioluminescent: { 
+                    palette: colorPalettes.bioluminescent, 
+                    flowIntensity: 0.8, 
+                    particleDensity: 70, 
+                    colorSaturation: 1.8,
+                    mode: currentDimension === '2D' ? 'neuralCloud' : 'liquidData'
+                },
+                deepOcean: { 
+                    palette: colorPalettes.deepOcean, 
+                    flowIntensity: 0.6, 
+                    particleDensity: 50, 
+                    colorSaturation: 1.2,
+                    mode: currentDimension === '2D' ? 'quantumField' : 'volumetricFlow'
+                },
+                aurora: { 
+                    palette: colorPalettes.aurora, 
+                    flowIntensity: 1.5, 
+                    particleDensity: 80, 
+                    colorSaturation: 2.0,
+                    mode: currentDimension === '2D' ? 'neuralCloud' : 'liquidData'
+                },
+                electric: { 
+                    palette: colorPalettes.electric, 
+                    flowIntensity: 2.0, 
+                    particleDensity: 90, 
+                    colorSaturation: 1.8,
+                    mode: currentDimension === '2D' ? 'dataOcean' : 'volumetricFlow'
+                },
+                minimal: { 
+                    palette: colorPalettes.minimal, 
+                    flowIntensity: 0.5, 
+                    particleDensity: 30, 
+                    colorSaturation: 0.8,
+                    mode: currentDimension === '2D' ? 'quantumField' : 'liquidData'
+                }
+            };
+            
+            const preset = presets[presetName];
+            if (preset) {
+                currentPalette = preset.palette;
+                params.flowIntensity = preset.flowIntensity;
+                params.particleDensity = preset.particleDensity;
+                params.colorSaturation = preset.colorSaturation;
+                params.mode = preset.mode;
+                
+                document.getElementById('flowIntensity').value = params.flowIntensity;
+                document.getElementById('particleDensity').value = params.particleDensity;
+                document.getElementById('colorSaturation').value = params.colorSaturation;
+                document.getElementById('visualMode').value = params.mode;
+                updateSliderDisplays();
+            }
+        }
+
+        function toggleControls() {
+            document.body.classList.toggle('controls-hidden');
+            const btn = document.querySelector('.hide-controls');
+            const isHidden = document.body.classList.contains('controls-hidden');
+            btn.textContent = isHidden ? 'Show Controls' : 'Hide Controls';
+        }
+
+        // Make functions globally accessible
+        window.toggleControls = toggleControls;
+        window.enterFullscreen = enterFullscreen;
+        window.loadPreset = loadPreset;
+        window.toggleDimension = toggleDimension;
+
+        function enterFullscreen() {
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen();
+            }
+            toggleControls();
+        }
+
+        // Event listeners
+        document.getElementById('flowIntensity').addEventListener('input', (e) => {
+            params.flowIntensity = parseFloat(e.target.value);
+            updateSliderDisplays();
+        });
+
+        document.getElementById('particleDensity').addEventListener('input', (e) => {
+            params.particleDensity = parseInt(e.target.value);
+            updateSliderDisplays();
+        });
+
+        document.getElementById('colorSaturation').addEventListener('input', (e) => {
+            params.colorSaturation = parseFloat(e.target.value);
+            updateSliderDisplays();
+        });
+
+        document.getElementById('visualMode').addEventListener('change', (e) => {
+            params.mode = e.target.value;
+        });
+
+        document.getElementById('synthType').addEventListener('change', (e) => {
+            currentSynthType = e.target.value;
+        });
+
+        document.getElementById('volume').addEventListener('input', (e) => {
+            const volume = parseInt(e.target.value) / 100;
+            if (masterGain) {
+                masterGain.gain.value = volume * 0.5;
+            }
+            document.getElementById('volumeValue').textContent = e.target.value + '%';
+        });
+    </script>
+</body>
+</html>
